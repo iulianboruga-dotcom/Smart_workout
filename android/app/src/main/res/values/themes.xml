@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fundal">#101412</color>
+    <style name="Theme.SmartWorkout" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fundal</item>
+        <item name="android:statusBarColor">@color/fundal</item>
+        <item name="android:navigationBarColor">@color/fundal</item>
+    </style>
+</resources>
