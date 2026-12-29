@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ro.iulian.smartworkout.data.Gpx
+import ro.iulian.smartworkout.data.MotionLog
 import ro.iulian.smartworkout.data.WorkoutStore
 import ro.iulian.smartworkout.domain.Exercise
 import ro.iulian.smartworkout.domain.TrackPoint
@@ -49,6 +50,22 @@ class WorkoutStoreTest {
         File(store.dir(id), "track.csv").appendText("2000,28.4")
         assertEquals(1, store.readTrack(id).single().size)
         assertEquals(1000L, store.lastActivityMs(id))
+    }
+
+    @Test fun motionLog_thinsAndResumes() {
+        val file = File(root, MotionLog.FILE)
+        fun write(from: Int) = MotionLog(file).apply {
+            for (i in 0 until 1000) add(1_000_000L + (from + i) * 10L, 1f, 2f, 9.81f, 0f, 0f, 0f)
+            close()
+        }
+        write(0)
+        file.appendText("1009999,1.0")
+        write(1000)
+        val lines = file.readLines()
+        assertEquals(MotionLog.HEADER, lines.first())
+        assertEquals(1, lines.count { it == MotionLog.HEADER })
+        // 100 Hz primite, 50 Hz pastrate; randul taiat nu strica randul urmator.
+        assertEquals(1000, lines.drop(1).count { it.split(',').size == 7 })
     }
 
     @Test fun gpxIsValidXml() {

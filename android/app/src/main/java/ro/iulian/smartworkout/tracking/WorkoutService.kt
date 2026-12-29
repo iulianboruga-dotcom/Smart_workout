@@ -34,16 +34,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ro.iulian.smartworkout.MainActivity
 import ro.iulian.smartworkout.SmartWorkoutApp
+import ro.iulian.smartworkout.data.MotionLog
 import ro.iulian.smartworkout.data.Settings
 import ro.iulian.smartworkout.data.WorkoutStore
 import ro.iulian.smartworkout.domain.Exercise
 import ro.iulian.smartworkout.domain.HandstandDetector
+import ro.iulian.smartworkout.domain.LegRaiseCounter
 import ro.iulian.smartworkout.domain.MotionSample
 import ro.iulian.smartworkout.domain.RepCounter
 import ro.iulian.smartworkout.domain.TrackAccumulator
 import ro.iulian.smartworkout.domain.TrackPoint
 import ro.iulian.smartworkout.domain.TrackStats
 import ro.iulian.smartworkout.domain.WorkoutSet
+import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -92,6 +95,7 @@ class WorkoutService : Service() {
 
     private var setJob: Job? = null
     private var recorder: SetRecorder? = null
+    private var motion: MotionRecorder? = null
     private var reviewSamples: List<MotionSample> = emptyList()
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -143,6 +147,9 @@ class WorkoutService : Service() {
         sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)?.let {
             sensors.registerListener(pressure, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
+        if (settings.recordMotion) {
+            motion = MotionRecorder(this, File(store.dir(id), MotionLog.FILE)).also { it.start() }
+        }
         try {
             locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, gps, mainLooper)
             update { it.copy(gpsOff = !locations.isProviderEnabled(LocationManager.GPS_PROVIDER)) }
@@ -155,6 +162,7 @@ class WorkoutService : Service() {
         locations.removeUpdates(gps)
         sensors.unregisterListener(pressure)
         recorder?.stop()
+        motion?.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         tone?.release()
         scope.cancel()
@@ -268,10 +276,10 @@ class WorkoutService : Service() {
         update { it.copy(phase = SetPhase.None) }
     }
 
-    private fun saveReview(count: Int) {
+    private fun saveReview(count: Int, variant: String?) {
         val state = _live.value ?: return
         val r = state.phase as? SetPhase.Review ?: return
-        val set = WorkoutSet(r.exercise, r.exercise.label, r.startMs, r.endMs, r.detected, count)
+        val set = WorkoutSet(r.exercise, r.exercise.label + (variant?.let { " · $it" } ?: ""), r.startMs, r.endMs, r.detected, count)
         store.appendSet(state.id, set)
         val samples = reviewSamples
         val number = state.sets.size + 1
@@ -295,6 +303,7 @@ class WorkoutService : Service() {
 
     private fun countOf(e: Exercise, samples: List<MotionSample>): Int {
         if (e == Exercise.HANDSTAND) return HandstandDetector.analyze(samples).totalS.roundToInt()
+        if (e == Exercise.LEG_RAISES) return LegRaiseCounter.count(samples)
         val params = RepCounter.paramsFor(e) ?: return 0
         return RepCounter.reps(samples, params).size
     }
@@ -310,7 +319,10 @@ class WorkoutService : Service() {
         val id = _live.value?.id ?: return
         setJob?.cancel()
         scope.launch {
-            withContext(Dispatchers.IO) { store.finish(id, System.currentTimeMillis()) }
+            withContext(Dispatchers.IO) {
+                motion?.stop()
+                store.finish(id, System.currentTimeMillis())
+            }
             onDone(id)
             stopSelf()
         }
@@ -367,7 +379,8 @@ class WorkoutService : Service() {
         fun startSet(exercise: Exercise) { instance?.beginSet(exercise) }
         fun cancelSet() { instance?.cancelCountdown() }
         fun stopSet() { instance?.endSet() }
-        fun confirmSet(count: Int) { instance?.saveReview(count) }
+        /** [variant]: priza, la tractiuni; ajunge in numele seriei. */
+        fun confirmSet(count: Int, variant: String?) { instance?.saveReview(count, variant) }
         fun discardSet() { instance?.discardReview() }
         fun addManualSet(name: String, count: Int) { instance?.addManual(name, count) }
     }

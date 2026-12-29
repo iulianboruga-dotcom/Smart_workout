@@ -6,6 +6,7 @@ Aplicație Android personală pentru alergare și calistenie, cu telefonul în b
 
 - **Alergare:** traseu pe hartă, km/h acum, mediu și maxim, distanță, timp în mișcare, urcare, viteza pe fiecare kilometru.
 - **Tracțiuni și flotări:** numărate din accelerometru și giroscop, cu un bip la fiecare repetare. La final confirmi sau corectezi numărul.
+- **Picioare la bară:** numărate din unghiul coapsei.
 - **Mers în mâini:** secundele petrecute cu corpul inversat.
 - **Alt exercițiu:** adăugat manual.
 - **Export:** GPX pentru Komoot și alte aplicații; „Date brute” pentru reglarea numărătorii.
@@ -19,6 +20,10 @@ Fără cont și fără server. Internetul se folosește numai pentru harta OpenS
 3. Scoți telefonul, ții apăsat pe butonul mare și confirmi numărul.
 
 Mișcarea de la scoaterea telefonului nu se numără.
+
+## Senzorii pe tot antrenamentul
+
+`senzori-continuu.csv` conține accelerometrul și giroscopul la ~50 Hz, de la început până la sfârșit, inclusiv în pauză. `t_ms` e în aceeași oră (UTC) ca `track.csv` și `sets.csv`. Datele servesc la recunoașterea seriilor fără butoane, care nu există încă. Se oprește din Setări.
 
 ## Compilare
 

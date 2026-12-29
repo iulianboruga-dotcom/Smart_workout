@@ -4,6 +4,7 @@ import kotlin.math.abs
 
 enum class Exercise(val label: String, val unit: String) {
     PULL_UPS("Tracțiuni", "rep."),
+    LEG_RAISES("Picioare la bară", "rep."),
     PUSH_UPS("Flotări", "rep."),
     HANDSTAND("Mers în mâini", "s"),
     OTHER("Alt exercițiu", "rep.");
@@ -147,6 +148,41 @@ object RepCounter {
 
     private const val MAX_TILT_DEG = 45.0
     private const val MARGIN_S = 0.3
+}
+
+/**
+ * Ridicarea picioarelor din atarnat. Telefonul sta pe coapsa, deci se vede direct
+ * unghiul ei: jos, atarnat; sus, trecut de orizontala. O repetare = sus si inapoi jos.
+ *
+ * Pragurile sunt alese pe miscari simulate; de verificat pe serii reale.
+ */
+object LegRaiseCounter {
+
+    /** Prima secunda a seriei trebuie sa fie cu coapsa in jos: in picioare sau atarnat. */
+    fun count(samples: List<MotionSample>): Int {
+        val sig = Motion.prepare(samples)
+        val rate = MotionSignal.RATE_HZ
+        if (sig.size < rate * 2) return 0
+        val head = sig.up.take(rate.toInt())
+        val ref = Vec3(head.sumOf { it.x }, head.sumOf { it.y }, head.sumOf { it.z }).unit()
+        var reps = 0
+        var raisedAt = -1
+        for (i in sig.up.indices) {
+            val angle = sig.up[i].angleDeg(ref)
+            if (raisedAt < 0 && angle >= UP_DEG) raisedAt = i
+            else if (raisedAt >= 0 && angle <= DOWN_DEG) {
+                // Mai lung de atat e telefonul scos din buzunar, nu o repetare.
+                if ((i - raisedAt) / rate in MIN_S..MAX_S) reps++
+                raisedAt = -1
+            }
+        }
+        return reps
+    }
+
+    private const val UP_DEG = 70.0
+    private const val DOWN_DEG = 40.0
+    private const val MIN_S = 0.25
+    private const val MAX_S = 6.0
 }
 
 /** Statul si mersul in maini: gravitatia se intoarce invers fata de cum statea omul in picioare. */

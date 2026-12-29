@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ro.iulian.smartworkout.domain.HandstandDetector
+import ro.iulian.smartworkout.domain.LegRaiseCounter
 import ro.iulian.smartworkout.domain.RepCounter
 
 class RepCounterTest {
@@ -66,6 +67,22 @@ class RepCounterTest {
     @Test fun emptyInput() {
         assertEquals(0, RepCounter.reps(emptyList(), RepCounter.PULL_UPS).size)
         assertEquals(0, HandstandDetector.analyze(emptyList()).attempts)
+    }
+
+    @Test fun legRaises_kneesToToesToBar() {
+        for (seed in 1L..5L) for (top in listOf(90.0, 120.0, 160.0)) for (pace in listOf(0.6, 1.4)) {
+            val s = PocketSim(seed, seed * 40.0).hold(2.0).steps(2.0, 1.9, 0.04, 20.0).hold(1.0)
+            repeat(8) { s.move(pace, toH = 0.15, toTilt = top); s.hold(0.2); s.move(pace, toH = 0.0, toTilt = 5.0); s.hold(0.4) }
+            s.hold(1.0).move(0.8, toTilt = 100.0).hold(3.0)
+            assertEquals("seed $seed, top $top, pace $pace", 8, LegRaiseCounter.count(s.samples()))
+        }
+    }
+
+    @Test fun legRaises_pullUpsAndRunningDoNotCount() {
+        for (seed in 1L..5L) {
+            assertEquals(0, LegRaiseCounter.count(PocketSim(seed).hold(1.0).pullUps(8, swing = 25.0).samples()))
+            assertEquals(0, LegRaiseCounter.count(PocketSim(seed).hold(1.0).steps(20.0, 2.7, 0.09, 35.0).samples()))
+        }
     }
 
     @Test fun handstand_timeAndAttempts() {

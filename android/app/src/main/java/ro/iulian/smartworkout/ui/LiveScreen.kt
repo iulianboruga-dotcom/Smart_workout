@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -90,17 +92,16 @@ private fun RunScreen(state: LiveState, onFinished: (String) -> Unit) {
             if (state.sets.isNotEmpty()) Text(setSummary(state.sets).joinToString("\n"), fontSize = 15.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SetButton("Tracțiuni", Modifier.weight(1f)) { WorkoutService.startSet(Exercise.PULL_UPS) }
-                SetButton("Flotări", Modifier.weight(1f)) { WorkoutService.startSet(Exercise.PUSH_UPS) }
+                SetButton("Picioare la bară", Modifier.weight(1f)) { WorkoutService.startSet(Exercise.LEG_RAISES) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SetButton("Mers în mâini", Modifier.weight(1f)) { WorkoutService.startSet(Exercise.HANDSTAND) }
-                SetButton("Alt exercițiu", Modifier.weight(1f)) { manual = true }
+                SetButton("Flotări", Modifier.weight(1f)) { WorkoutService.startSet(Exercise.PUSH_UPS) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { WorkoutService.pauseOrResume() }, modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text(if (state.paused) "Continuă" else "Pauză")
-                }
-                OutlinedButton(onClick = { askStop = true }, modifier = Modifier.weight(1f).height(52.dp)) { Text("Încheie") }
+                PlainButton("Altele", Modifier.weight(1f)) { manual = true }
+                PlainButton(if (state.paused) "Continuă" else "Pauză", Modifier.weight(1f)) { WorkoutService.pauseOrResume() }
+                PlainButton("Încheie", Modifier.weight(1f)) { askStop = true }
             }
         }
     }
@@ -115,7 +116,16 @@ private fun RunScreen(state: LiveState, onFinished: (String) -> Unit) {
 
 @Composable
 private fun SetButton(text: String, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, modifier = modifier.height(52.dp)) { Text(text, maxLines = 1) }
+    FilledTonalButton(onClick = onClick, modifier = modifier.height(52.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+        Text(text, maxLines = 1)
+    }
+}
+
+@Composable
+private fun PlainButton(text: String, modifier: Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier.height(52.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+        Text(text, maxLines = 1)
+    }
 }
 
 @Composable
@@ -124,7 +134,8 @@ private fun CountdownScreen(phase: SetPhase.Countdown) {
         Text(phase.exercise.label, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text(phase.secondsLeft.toString(), fontSize = 140.sp, fontWeight = FontWeight.Bold, color = Lime)
         Text(
-            if (phase.exercise == Exercise.HANDSTAND) "Pune telefonul în buzunarul din față și stai drept. Pornește după bipul lung."
+            if (phase.exercise == Exercise.HANDSTAND || phase.exercise == Exercise.LEG_RAISES)
+                "Pune telefonul în buzunarul din față și stai drept. După bipul lung, mai stai o secundă, apoi începe."
             else "Pune telefonul în buzunarul din față. Începe după bipul lung.",
             fontSize = 18.sp, textAlign = TextAlign.Center
         )
@@ -150,9 +161,13 @@ private fun ActiveSetScreen(phase: SetPhase.Active) {
     }
 }
 
+/** Prizele la tractiuni; se pot lasa nealese. */
+private val GRIPS = listOf("pronație", "supinație", "neutră", "largă")
+
 @Composable
 private fun ReviewDialog(phase: SetPhase.Review) {
     var count by remember(phase) { mutableIntStateOf(phase.detected) }
+    var grip by remember(phase) { mutableStateOf<String?>(null) }
     val seconds = phase.exercise == Exercise.HANDSTAND
     AlertDialog(
         // Seria nu se pierde printr-o atingere langa fereastra.
@@ -169,9 +184,16 @@ private fun ReviewDialog(phase: SetPhase.Review) {
                     Text(count.toString(), Modifier.weight(1f), fontSize = 48.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     OutlinedButton(onClick = { count++ }) { Text("+", fontSize = 24.sp) }
                 }
+                if (phase.exercise == Exercise.PULL_UPS) GRIPS.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { g ->
+                            FilterChip(selected = grip == g, onClick = { grip = if (grip == g) null else g }, label = { Text(g) })
+                        }
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { WorkoutService.confirmSet(count) }) { Text("Salvează") } },
+        confirmButton = { TextButton(onClick = { WorkoutService.confirmSet(count, grip) }) { Text("Salvează") } },
         dismissButton = { TextButton(onClick = { WorkoutService.discardSet() }) { Text("Aruncă seria") } }
     )
 }

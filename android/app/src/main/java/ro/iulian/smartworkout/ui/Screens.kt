@@ -150,6 +150,7 @@ private fun SettingsDialog(onClose: () -> Unit) {
     val settings = remember { Settings(context) }
     var countdown by remember { mutableIntStateOf(settings.countdownS) }
     var beep by remember { mutableStateOf(settings.beepOnRep) }
+    var motion by remember { mutableStateOf(settings.recordMotion) }
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = { TextButton(onClick = onClose) { Text("Gata") } },
@@ -165,6 +166,13 @@ private fun SettingsDialog(onClose: () -> Unit) {
                 Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Bip la fiecare repetare", Modifier.weight(1f))
                     Switch(checked = beep, onCheckedChange = { beep = it; settings.beepOnRep = it })
+                }
+                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Senzori tot antrenamentul")
+                        Text("Circa 10 MB pe oră. Se aplică de la următorul antrenament.", color = Muted, fontSize = 13.sp)
+                    }
+                    Switch(checked = motion, onCheckedChange = { motion = it; settings.recordMotion = it })
                 }
             }
         }
