@@ -69,7 +69,7 @@ object RepCounter {
 
         val extrema = extrema(v, p.minSwing * 0.6)
         // Perechi varf + vale consecutive = o repetare candidata.
-        data class Cand(val at: Int, val swing: Double)
+        data class Cand(val at: Int, val swing: Double, val spread: Int)
         fun pairs(firstPositive: Boolean): List<Cand> {
             val out = mutableListOf<Cand>()
             var i = 0
@@ -79,7 +79,7 @@ object RepCounter {
                 if ((v[a] > v[b]) == firstPositive) {
                     // Si urcarea, si coborarea trebuie sa fie reale: saltul de pe bara e doar coborare.
                     val bothWays = minOf(abs(v[a]), abs(v[b])) >= p.minSwing * 0.4 && v[a] * v[b] < 0
-                    if (steady[a] && steady[b] && bothWays) out += Cand((a + b) / 2, abs(v[a] - v[b]))
+                    if (steady[a] && steady[b] && bothWays) out += Cand((a + b) / 2, abs(v[a] - v[b]), b - a)
                     i += 2
                 } else i++
             }
@@ -89,9 +89,13 @@ object RepCounter {
         val cands = pairs(firstPositive = p === PULL_UPS).filter { it.swing >= p.minSwing }
         if (cands.isEmpty()) return emptyList()
         val typical = cands.map { it.swing }.sorted().let { it[it.size / 2] }
+        val typicalSpread = cands.map { it.spread }.sorted().let { it[it.size / 2] }
         val kept = mutableListOf<Cand>()
         for (c in cands) {
             if (c.swing < typical * 0.45) continue
+            // Slaba si foarte lenta: corpul care se aseaza intr-o pauza, nu o repetare.
+            // Gasita pe o serie reala: 20 de flotari cu o pauza dupa a 13-a ieseau 21.
+            if (c.swing < typical * 0.65 && c.spread > typicalSpread * 3) continue
             val last = kept.lastOrNull()
             if (last != null && (c.at - last.at) * dt < p.minRepS) {
                 if (c.swing > last.swing) kept[kept.lastIndex] = c

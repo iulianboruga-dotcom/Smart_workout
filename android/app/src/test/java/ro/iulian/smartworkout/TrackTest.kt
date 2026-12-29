@@ -63,8 +63,11 @@ class TrackTest {
     @Test fun ascentFromBarometer() {
         val r = Random(4)
         val hill = TrackAccumulator.statsOf(listOf(run(3.0, 600, baro = { (if (it < 300) it * 0.2 else 60 - (it - 300) * 0.2) + r.nextGaussian() * 0.3 })))
-        assertEquals(60.0, hill.ascentM, 4.0)
+        assertEquals(60.0, hill.ascentM, 6.0)
         val flat = TrackAccumulator.statsOf(listOf(run(3.0, 1800, baro = { 100 + r.nextGaussian() * 0.4 })))
         assertEquals(0.0, flat.ascentM, 2.0)
+        // Zgomotul masurat pe o alergare reala, cu telefonul in buzunar: ~2,4 m.
+        val pocket = TrackAccumulator.statsOf(listOf(run(3.0, 1800, baro = { 100 + r.nextGaussian() * 2.4 })))
+        assertEquals(0.0, pocket.ascentM, 5.0)
     }
 }

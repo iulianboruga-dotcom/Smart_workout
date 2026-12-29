@@ -71,7 +71,7 @@ class TrackAccumulator {
     private val recentSpeeds = ArrayDeque<Double>()
 
     private var altBase: Double? = null
-    private var altSmooth: Double? = null
+    private val recentAlts = ArrayDeque<Double>()
 
     /** Incepe o bucata noua: dupa pauza sau serie, fara linie dreapta peste gol. */
     fun breakSegment() {
@@ -143,10 +143,12 @@ class TrackAccumulator {
     private fun updateAscent(p: TrackPoint) {
         val baro = p.baroAltM != null
         val raw = p.baroAltM ?: p.gpsAltM ?: return
-        val smooth = altSmooth?.let { it + 0.15 * (raw - it) } ?: raw
-        altSmooth = smooth
+        recentAlts.addLast(raw)
+        if (recentAlts.size > ALT_WINDOW) recentAlts.removeFirst()
+        if (recentAlts.size < ALT_WINDOW) return
+        val smooth = recentAlts.sorted()[ALT_WINDOW / 2]
         val base = altBase
-        val step = if (baro) 2.0 else 6.0
+        val step = if (baro) 4.0 else 6.0
         when {
             base == null || smooth < base -> altBase = smooth
             smooth - base >= step -> {
@@ -160,6 +162,11 @@ class TrackAccumulator {
 
     companion object {
         const val MAX_ACCURACY_M = 25.0
+        /**
+         * In buzunar, in alergare, presiunea sare cu cativa metri la fiecare citire.
+         * Mediana ultimelor pozitii scapa de salturi fara sa taie varful dealului.
+         */
+        const val ALT_WINDOW = 15
         /** 2,2 km/h — sub mersul normal. */
         const val MIN_MOVING_MS = 0.6
         const val MIN_STEP_M = 4.0
